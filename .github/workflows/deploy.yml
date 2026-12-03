@@ -1,0 +1,124 @@
+name: CI & Deploy
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint and format check
+        run: pnpm run check
+
+      - name: Type check
+        run: pnpm run check-types
+
+      - name: Run tests
+        run: pnpm test
+
+  deploy:
+    needs: ci
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-discord-relay
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    env:
+      GCP_PROJECT_ID: megatkhs-discord-relay
+      GCE_ZONE: us-west1-b
+      GCE_INSTANCE: discord-relay
+      IMAGE_NAME: ghcr.io/megatkhs/discord-relay
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.IMAGE_NAME }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/773734707909/locations/global/workloadIdentityPools/github-actions/providers/github
+          service_account: github-deployer@megatkhs-discord-relay.iam.gserviceaccount.com
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Copy routes.jsonc to GCE
+        run: |
+          gcloud compute scp --quiet --ssh-key-expire-after=10m \
+            routes.jsonc "${GCE_INSTANCE}:/tmp/routes.jsonc" \
+            --zone="${GCE_ZONE}" \
+            --project="${GCP_PROJECT_ID}"
+
+      - name: Deploy container on GCE
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          IMAGE_TAG="${IMAGE_NAME}:${GITHUB_SHA}"
+          printf '%s' "${GHCR_TOKEN}" | gcloud compute ssh --quiet --ssh-key-expire-after=10m --ssh-flag="-T" \
+            "${GCE_INSTANCE}" \
+            --zone="${GCE_ZONE}" \
+            --project="${GCP_PROJECT_ID}" \
+            --command='
+              set -eu
+              trap "sudo docker logout ghcr.io >/dev/null 2>&1 || true" EXIT
+              sudo install -m 644 -o root -g root /tmp/routes.jsonc /opt/discord-relay/routes.jsonc
+              rm -f /tmp/routes.jsonc
+              sudo docker login ghcr.io -u "'"${GITHUB_ACTOR}"'" --password-stdin
+              sudo docker pull "'"${IMAGE_TAG}"'"
+              sudo docker rm -f discord-relay >/dev/null 2>&1 || true
+              sudo docker run -d \
+                --name discord-relay \
+                --restart unless-stopped \
+                --log-opt max-size=10m \
+                --log-opt max-file=3 \
+                --env-file /opt/discord-relay/.env \
+                -v /opt/discord-relay/routes.jsonc:/app/routes.jsonc:ro \
+                "'"${IMAGE_TAG}"'"
+              sleep 3
+              if [ "$(sudo docker inspect -f "{{.State.Running}}" discord-relay 2>/dev/null || echo false)" != "true" ]; then
+                sudo docker logs --tail 50 discord-relay || true
+                exit 1
+              fi
+              sudo docker image prune -af >/dev/null 2>&1 || true
+            '
