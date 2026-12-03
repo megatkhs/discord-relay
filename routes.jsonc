@@ -1,12 +1,11 @@
 {
   "$schema": "./routes.schema.json",
   "routes": [
-    // Example 1: Detect YouTube URLs posted in a specific channel and send to Cloud Run
     {
       "name": "youtube-playlist",
       "trigger": {
         "type": "message",
-        "channelIds": ["1212413500119326730"],
+        "channelIds": ["1153672357483917322"],
         "match": "(youtube\\.com/(watch|shorts|live)|youtu\\.be/)"
       },
       "webhookUrl": "https://yt-playlist-curator.megatkhs.com/webhook",
