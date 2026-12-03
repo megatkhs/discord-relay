@@ -9,7 +9,7 @@
         "channelIds": ["1212413500119326730"],
         "match": "(youtube\\.com/(watch|shorts|live)|youtu\\.be/)"
       },
-      "webhookUrl": "http://localhost:5173/webhook",
+      "webhookUrl": "https://yt-playlist-curator.megatkhs.com/webhook",
       "timeoutMs": 20000
     }
   ]
