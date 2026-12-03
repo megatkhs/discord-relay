@@ -1,0 +1,33 @@
+{
+  "$schema": "./routes.schema.json",
+  "routes": [
+    // Example 1: Detect YouTube URLs posted in a specific channel and send to Cloud Run
+    {
+      "name": "youtube-playlist",
+      "trigger": {
+        "type": "message",
+        "channelIds": ["123456789012345678"],
+        "match": "(youtube\\.com/watch|youtu\\.be/)"
+      },
+      "webhookUrl": "https://youtube-collector-xxxx.a.run.app/webhook",
+      "timeoutMs": 15000,
+      "reactions": {
+        "pending": "⏳",
+        "success": "✅",
+        "failure": "❌"
+      }
+    },
+    // Example 2: React with 📝 (including on RSS / bot posts) to post a summary in a thread
+    {
+      "name": "summarize",
+      "trigger": {
+        "type": "reaction",
+        "channelIds": ["123456789012345678"],
+        "emoji": "📝",
+        "mode": "once"
+      },
+      "webhookUrl": "https://summarizer.megatkhs.com/webhook",
+      "timeoutMs": 60000
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "./routes.schema.json",
+  "routes": [
+    // Example 1: Detect YouTube URLs posted in a specific channel and send to Cloud Run
+    {
+      "name": "youtube-playlist",
+      "trigger": {
+        "type": "message",
+        "channelIds": ["1212413500119326730"],
+        "match": "(youtube\\.com/(watch|shorts|live)|youtu\\.be/)"
+      },
+      "webhookUrl": "http://localhost:5173/webhook",
+      "timeoutMs": 20000
+    }
+  ]
+}

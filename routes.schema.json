@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Unique identifier for this route"
+          },
+          "enabled": {
+            "default": true,
+            "description": "Whether this route is active (default: true)",
+            "type": "boolean"
+          },
+          "trigger": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "message"
+                  },
+                  "channelIds": {
+                    "description": "Target Discord channel IDs. Omit to match all accessible channels.",
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "match": {
+                    "description": "Optional JavaScript regular expression matched against message content",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "ignoreBots": {
+                    "default": true,
+                    "description": "Ignore messages authored by bots (default: true)",
+                    "type": "boolean"
+                  },
+                  "includeThreads": {
+                    "default": true,
+                    "description": "Also match threads whose parent channel is listed in channelIds (default: true)",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "ignoreBots",
+                  "includeThreads"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "reaction"
+                  },
+                  "channelIds": {
+                    "description": "Target Discord channel IDs. Omit to match all accessible channels.",
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "emoji": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Unicode emoji (e.g. '📝') or custom emoji name, ID, or 'name:id'"
+                  },
+                  "mode": {
+                    "default": "once",
+                    "description": "'once' skips messages already processed by this bot (retries allowed after failure); 'every' triggers on every reaction",
+                    "type": "string",
+                    "enum": [
+                      "once",
+                      "every"
+                    ]
+                  },
+                  "ignoreBotMessages": {
+                    "default": false,
+                    "description": "Ignore reactions added to bot-authored messages (default: false so bot/RSS posts can be reacted to)",
+                    "type": "boolean"
+                  },
+                  "includeThreads": {
+                    "default": true,
+                    "description": "Also match threads whose parent channel is listed in channelIds (default: true)",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "type",
+                  "emoji",
+                  "mode",
+                  "ignoreBotMessages",
+                  "includeThreads"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "webhookUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Destination webhook URL (https://, or http:// on localhost)"
+          },
+          "oidcAudience": {
+            "description": "Optional OIDC audience claim override (defaults to the webhookUrl origin)",
+            "type": "string",
+            "minLength": 1
+          },
+          "timeoutMs": {
+            "default": 30000,
+            "description": "HTTP request timeout in milliseconds (default: 30000)",
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 300000
+          },
+          "reactions": {
+            "default": {
+              "pending": "⏳",
+              "success": "✅",
+              "failure": "❌"
+            },
+            "type": "object",
+            "properties": {
+              "pending": {
+                "default": "⏳",
+                "description": "Reaction added while the webhook request is in flight (null to disable)",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "success": {
+                "default": "✅",
+                "description": "Default reaction added when the webhook returns 2xx (null to disable)",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "failure": {
+                "default": "❌",
+                "description": "Reaction added when the webhook fails or times out (null to disable)",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "pending",
+              "success",
+              "failure"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "name",
+          "enabled",
+          "trigger",
+          "webhookUrl",
+          "timeoutMs",
+          "reactions"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "routes"
+  ],
+  "additionalProperties": false
+}
